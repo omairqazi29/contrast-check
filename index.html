@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Contrast Checker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .color-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .color-box {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .color-picker-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="color"] {
+            width: 60px;
+            height: 60px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #0f3460;
+            background: #0f3460;
+            color: #eee;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .preview {
+            background: #16213e;
+            padding: 40px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .preview-text {
+            font-size: 3em;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .results {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 10px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #0f3460;
+            border-radius: 8px;
+        }
+
+        .result-label {
+            font-weight: 600;
+        }
+
+        .result-value {
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        .badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .pass {
+            background: #00b894;
+            color: white;
+        }
+
+        .fail {
+            background: #d63031;
+            color: white;
+        }
+
+        .ratio-display {
+            font-size: 2em;
+            font-weight: bold;
+            color: #e056fd;
+            text-align: center;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Color Contrast Checker</h1>
+
+        <div class="color-inputs">
+            <div class="color-box">
+                <label>Foreground Color</label>
+                <div class="color-picker-group">
+                    <input type="color" id="fgColor" value="#000000">
+                    <input type="text" id="fgHex" value="#000000">
+                </div>
+            </div>
+
+            <div class="color-box">
+                <label>Background Color</label>
+                <div class="color-picker-group">
+                    <input type="color" id="bgColor" value="#ffffff">
+                    <input type="text" id="bgHex" value="#ffffff">
+                </div>
+            </div>
+        </div>
+
+        <div class="preview" id="preview">
+            <div class="preview-text" id="previewText">Sample Text</div>
+            <div>The quick brown fox jumps over the lazy dog</div>
+        </div>
+
+        <div class="results">
+            <div class="ratio-display" id="ratioDisplay">21:1</div>
+
+            <div class="result-item">
+                <span class="result-label">Normal Text (AA)</span>
+                <span class="badge pass" id="normalAA">PASS</span>
+            </div>
+
+            <div class="result-item">
+                <span class="result-label">Normal Text (AAA)</span>
+                <span class="badge pass" id="normalAAA">PASS</span>
+            </div>
+
+            <div class="result-item">
+                <span class="result-label">Large Text (AA)</span>
+                <span class="badge pass" id="largeAA">PASS</span>
+            </div>
+
+            <div class="result-item">
+                <span class="result-label">Large Text (AAA)</span>
+                <span class="badge pass" id="largeAAA">PASS</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fgColor = document.getElementById('fgColor');
+        const bgColor = document.getElementById('bgColor');
+        const fgHex = document.getElementById('fgHex');
+        const bgHex = document.getElementById('bgHex');
+        const preview = document.getElementById('preview');
+        const previewText = document.getElementById('previewText');
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : null;
+        }
+
+        function getLuminance(r, g, b) {
+            const a = [r, g, b].map(v => {
+                v /= 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+            return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+        }
+
+        function getContrastRatio(color1, color2) {
+            const rgb1 = hexToRgb(color1);
+            const rgb2 = hexToRgb(color2);
+
+            const lum1 = getLuminance(rgb1.r, rgb1.g, rgb1.b);
+            const lum2 = getLuminance(rgb2.r, rgb2.g, rgb2.b);
+
+            const lighter = Math.max(lum1, lum2);
+            const darker = Math.min(lum1, lum2);
+
+            return (lighter + 0.05) / (darker + 0.05);
+        }
+
+        function updateContrast() {
+            const fg = fgHex.value;
+            const bg = bgHex.value;
+
+            preview.style.backgroundColor = bg;
+            previewText.style.color = fg;
+
+            const ratio = getContrastRatio(fg, bg);
+            document.getElementById('ratioDisplay').textContent = ratio.toFixed(2) + ':1';
+
+            // WCAG Standards
+            // Normal text AA: 4.5:1
+            // Normal text AAA: 7:1
+            // Large text AA: 3:1
+            // Large text AAA: 4.5:1
+
+            updateBadge('normalAA', ratio >= 4.5);
+            updateBadge('normalAAA', ratio >= 7);
+            updateBadge('largeAA', ratio >= 3);
+            updateBadge('largeAAA', ratio >= 4.5);
+        }
+
+        function updateBadge(id, pass) {
+            const badge = document.getElementById(id);
+            badge.textContent = pass ? 'PASS' : 'FAIL';
+            badge.className = 'badge ' + (pass ? 'pass' : 'fail');
+        }
+
+        fgColor.addEventListener('input', (e) => {
+            fgHex.value = e.target.value;
+            updateContrast();
+        });
+
+        bgColor.addEventListener('input', (e) => {
+            bgHex.value = e.target.value;
+            updateContrast();
+        });
+
+        fgHex.addEventListener('input', (e) => {
+            if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+                fgColor.value = e.target.value;
+                updateContrast();
+            }
+        });
+
+        bgHex.addEventListener('input', (e) => {
+            if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+                bgColor.value = e.target.value;
+                updateContrast();
+            }
+        });
+
+        updateContrast();
+    </script>
+</body>
+</html>
